@@ -1,0 +1,16 @@
+{
+  "name": "media",
+  "notes": "Δ=1; frota total limitada (C3 ativa)",
+  "domains": {
+    "V1": ["H1", "H2", "H3"],
+    "V2": ["H1", "H2", "H3"],
+    "V3": ["H1", "H2", "H3"],
+    "V4": [1, 2],
+    "V5": [1, 2],
+    "V6": [1, 2]
+  },
+  "parameters": {
+    "Delta": 1,
+    "CapMax": 2
+  }
+}

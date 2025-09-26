@@ -1,0 +1,19 @@
+{
+  "name": "dificil",
+  "notes": "Δ=1; forçar picos: V1=H1 e V2=H3 para ativar C7 e C6 — provavelmente insolúvel (teste de inconsistência).",
+  "domains": {
+    "V1": ["H1", "H2", "H3"],
+    "V2": ["H1", "H2", "H3"],
+    "V3": ["H1", "H2", "H3"],
+    "V4": [1, 2],
+    "V5": [1, 2],
+    "V6": [1, 2]
+  },
+  "parameters": {
+    "Delta": 1
+  },
+  "force": {
+    "V1": "H1",
+    "V2": "H3"
+  }
+}
