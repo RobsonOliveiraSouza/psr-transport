@@ -7,10 +7,8 @@ from collections import deque, defaultdict
 # --- utilidade de ordem ---
 ORDER = {"H1": 1, "H2": 2, "H3": 3}
 
-# --- constraints como funções (binárias, se precisar estender) ---
+# --- constraints como funções (binárias, se necessario) ---
 def constraint_pair(Xi, val_i, Xj, val_j, params):
-    # Aqui você pode implementar restrições binárias específicas (C4, C6, etc)
-    # Por enquanto deixamos True, e tratamos no is_consistent
     return True
 
 # --- consistência total (verifica C1, C2, e outros) ---
@@ -24,20 +22,17 @@ def is_consistent(assignment, params):
             return False
 
     # C2: capacidade máxima por horário
-    cap_max = params.get("CapMax", 3)  # default: 3 linhas no mesmo horário
+    cap_max = params.get("CapMax", 3)  # 3 linhas no mesmo horário
     count_por_horario = {}
     for var, val in horarios.items():
         count_por_horario[val] = count_por_horario.get(val, 0) + 1
         if count_por_horario[val] > cap_max:
             return False
 
-    # Outras restrições poderiam ser adicionadas aqui (C3, C6, C7 etc)
-
     return True
 
 # --- helpers para neighbors ---
 neighbors = defaultdict(set)
-# (Opcional: preencher se quiser usar AC3 mais sofisticado)
 
 # --- AC-3 ---
 def revise(domains, Xi, Xj, params):
@@ -110,10 +105,9 @@ def backtrack(assignment, domains, params, ac3_after_assign=False):
     backtracks += 1
     return None
 
-# --- main ---
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Uso: python3 solver.py instancia.json")
+        print("Uso: python3 solver.py instancia.json [--no-ac3]")
         sys.exit(1)
 
     with open(sys.argv[1], "r") as f:
@@ -123,18 +117,25 @@ if __name__ == "__main__":
     params = data.get("parameters", {})
     force = data.get("force", {})
 
-    # aplica force (atribuições fixas)
     assignment = {}
     for var, val in force.items():
         assignment[var] = val
         domains[var] = [val]
 
+    use_ac3 = True
+    if len(sys.argv) > 2 and sys.argv[2] == "--no-ac3":
+        use_ac3 = False
+
     start = time.time()
     domains_copy = copy.deepcopy(domains)
-    ok = AC3(domains_copy, params)
+
+    ok = True
+    if use_ac3:
+        ok = AC3(domains_copy, params)
+
     solution = None
     if ok:
-        solution = backtrack(assignment, domains_copy, params, ac3_after_assign=False)
+        solution = backtrack(assignment, domains_copy, params, ac3_after_assign=use_ac3)
     end = time.time()
 
     print("solution:", solution if solution else "FAIL")

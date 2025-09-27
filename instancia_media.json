@@ -1,16 +1,19 @@
 {
   "name": "media",
-  "notes": "Δ=1; frota total limitada (C3 ativa)",
+  "notes": "Δ=1; Capacidade limitada; uma linha fixada",
   "domains": {
     "V1": ["H1", "H2", "H3"],
     "V2": ["H1", "H2", "H3"],
     "V3": ["H1", "H2", "H3"],
-    "V4": [1, 2],
-    "V5": [1, 2],
-    "V6": [1, 2]
+    "V4": [1, 2, 3],
+    "V5": [1, 2, 3],
+    "V6": [1, 2, 3]
   },
   "parameters": {
     "Delta": 1,
     "CapMax": 2
+  },
+  "force": {
+    "V1": "H2"
   }
 }
