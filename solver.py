@@ -7,31 +7,91 @@ from collections import deque, defaultdict
 # --- utilidade de ordem ---
 ORDER = {"H1": 1, "H2": 2, "H3": 3}
 
-# --- constraints como funções (binárias, se necessario) ---
 def constraint_pair(Xi, val_i, Xj, val_j, params):
+    # Usado para AC-3: verifica se (Xi=val_i, Xj=val_j) é consistente
     return True
 
-# --- consistência total (verifica C1, C2, e outros) ---
-def is_consistent(assignment, params):
-    # C1: diferença máxima de horários <= Δ
+def is_consistent(assignment, params, domains):
     delta = params.get("Delta", 0)
-    horarios = {k: v for k, v in assignment.items() if k in ["V1", "V2", "V3"]}
-    if len(horarios) > 1:
-        hs = [ORDER[v] for v in horarios.values()]
-        if max(hs) - min(hs) > delta:
+    cap_max = params.get("CapMax", 3)
+    enforce_c4 = params.get("enforce_C4", False)
+    enforce_c6 = params.get("enforce_C6", False)
+    enforce_c7 = params.get("enforce_C7", False)
+
+    # horarios já atribuídos (V1,V2,V3)
+    schedules = {k: v for k, v in assignment.items() if k in ("V1", "V2", "V3")}
+    # frotas já atribuídas (V4,V5,V6)
+    fleets_assigned = {k: v for k, v in assignment.items() if k in ("V4", "V5", "V6")}
+
+    # ---- C1: |V1 - V2| >= Delta  (aplica só quando V1 e V2 atribuídos) ----
+    if "V1" in assignment and "V2" in assignment:
+        if abs(ORDER[assignment["V1"]] - ORDER[assignment["V2"]]) < delta:
             return False
 
-    # C2: capacidade máxima por horário
-    cap_max = params.get("CapMax", 3)  # 3 linhas no mesmo horário
-    count_por_horario = {}
-    for var, val in horarios.items():
-        count_por_horario[val] = count_por_horario.get(val, 0) + 1
-        if count_por_horario[val] > cap_max:
+    # ---- C2 / C8: no max de partidas simultaneas por horario (checa so atribuídos) ----
+    for hk in ("H1", "H2", "H3"):
+        cnt = sum(1 for v in ("V1", "V2", "V3") if assignment.get(v) == hk)
+        if cnt > cap_max:
             return False
+
+    # ---- C3: soma frotas V4+V5+V6 <= 3 (usa min possivel para não atribuídos) ----
+    sum_assigned = sum(assignment.get(v, 0) for v in ("V4", "V5", "V6") if v in assignment)
+    min_unassigned = 0
+    for v in ("V4", "V5", "V6"):
+        if v not in assignment:
+            dom = domains.get(v)
+            if not dom:
+                return False
+            try:
+                min_val = min(dom)
+            except Exception:
+                min_val = 1
+            min_unassigned += min_val
+    if sum_assigned + min_unassigned > 3:
+        return False
+
+    # ---- C4: L1 deve partir antes de L2 (opcional: regra de pico) ----
+    if enforce_c4:
+        if "V1" in assignment and "V2" in assignment:
+            if ORDER[assignment["V1"]] >= ORDER[assignment["V2"]]:
+                return False
+
+    # ---- C5: L3 não pode partir em H1 ----
+    if "V3" in assignment and assignment["V3"] == "H1":
+        return False
+
+    # ---- C6: Se V2 == H3 então V5 == 2 ----
+    if enforce_c6:
+        if "V2" in assignment and assignment["V2"] == "H3":
+            if "V5" in assignment:
+                if assignment["V5"] != 2:
+                    return False
+            else:
+                dom_v5 = domains.get("V5", [])
+                if 2 not in dom_v5:
+                    return False
+    else:
+        if "V2" in assignment and assignment["V2"] == "H3" and "V5" in assignment:
+            if assignment["V5"] != 2:
+                return False
+
+    # ---- C7: Se V1 == H1 então V4 == 2 ----
+    if enforce_c7:
+        if "V1" in assignment and assignment["V1"] == "H1":
+            if "V4" in assignment:
+                if assignment["V4"] != 2:
+                    return False
+            else:
+                dom_v4 = domains.get("V4", [])
+                if 2 not in dom_v4:
+                    return False
+    else:
+        if "V1" in assignment and assignment["V1"] == "H1" and "V4" in assignment:
+            if assignment["V4"] != 2:
+                return False
 
     return True
 
-# --- helpers para neighbors ---
 neighbors = defaultdict(set)
 
 # --- AC-3 ---
@@ -86,11 +146,17 @@ def backtrack(assignment, domains, params, ac3_after_assign=False):
     global nodes, backtracks
     nodes += 1
     if len(assignment) == len(domains):
-        return assignment
+        # solução completa: valida de forma final
+        if is_consistent(assignment, params, domains):
+            return dict(assignment)
+        else:
+            backtracks += 1
+            return None
+
     var = select_var(domains, assignment)
     for val in order_values(var, domains, params):
         assignment[var] = val
-        if is_consistent(assignment, params):
+        if is_consistent(assignment, params, domains):
             saved_domains = copy.deepcopy(domains)
             domains[var] = [val]
             ok = True
@@ -100,10 +166,26 @@ def backtrack(assignment, domains, params, ac3_after_assign=False):
                 result = backtrack(assignment, domains, params, ac3_after_assign)
                 if result is not None:
                     return result
+
             domains = saved_domains
         del assignment[var]
     backtracks += 1
     return None
+
+def print_solution(solution):
+    if not solution or solution == "FAIL":
+        print("Nenhuma solução encontrada.")
+        return
+    
+    print("=== SOLUÇÃO ENCONTRADA ===")
+    for var in sorted(solution.keys()):
+        val = solution[var]
+        if var in ("V1", "V2", "V3"):
+            print(f"Linha {var[-1]} → {val}")
+        elif var in ("V4", "V5", "V6"):
+            print(f"Frota {var[-1]} → {val}")
+        else:
+            print(f"{var} → {val}")
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
@@ -138,6 +220,6 @@ if __name__ == "__main__":
         solution = backtrack(assignment, domains_copy, params, ac3_after_assign=use_ac3)
     end = time.time()
 
-    print("solution:", solution if solution else "FAIL")
+    print_solution(solution if solution else "FAIL")
     print("time_ms:", (end - start) * 1000,
           "nodes:", nodes, "backtracks:", backtracks)

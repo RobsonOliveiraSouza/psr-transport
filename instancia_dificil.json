@@ -10,7 +10,9 @@
     "V6": [1, 2]
   },
   "parameters": {
-    "Delta": 1
+    "Delta": 1,
+    "enforce_C6": true,
+    "enforce_C7": true
   },
   "force": {
     "V1": "H1",
